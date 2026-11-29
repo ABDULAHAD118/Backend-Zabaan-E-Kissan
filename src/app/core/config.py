@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 load_dotenv()
 # ── Paths ─────────────────────────────────────────────────────────────────────
 APP_DIR = Path(__file__).resolve().parent.parent          # src/app/
-MODEL_PATH = APP_DIR / "model" / "disease_detection_model.keras"
+MODEL_PATH = APP_DIR / "model" / "disease_detection_model.tflite"
 DISEASE_INFO_PATH = APP_DIR / "data" / "disease_info.json"
 # ── Server ─────────────────────────────────────────────────────────────────────
 HOST: str = os.getenv("HOST", "0.0.0.0")
@@ -61,7 +61,7 @@ SMTP_USER: str = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
 MAIL_FROM: str = os.getenv("MAIL_FROM", "")
 # Base URL the verification link points at; must be reachable from the user's phone
-PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+PUBLIC_BASE_URL: str = (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000").rstrip("/")
 VERIFY_EXPIRE_HOURS: int = int(os.getenv("VERIFY_EXPIRE_HOURS", "24"))
 # ── Disease Detection ──────────────────────────────────────────────────────────
 IMG_SIZE: tuple[int, int] = (224, 224)

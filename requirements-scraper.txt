@@ -1,0 +1,11 @@
+beautifulsoup4
+pandas
+python-dateutil
+pytz
+requests
+selenium
+soupsieve
+urllib3
+webdriver-manager
+pymongo
+python-dotenv
