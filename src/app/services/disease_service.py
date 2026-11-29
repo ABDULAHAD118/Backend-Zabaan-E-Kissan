@@ -5,6 +5,7 @@ Handles model loading, image preprocessing, and inference.
 import io
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import Dict, Optional
 import numpy as np
@@ -27,17 +28,41 @@ def _load_disease_info() -> Dict[str, dict]:
         return {}
 DISEASE_INFO: Dict[str, dict] = _load_disease_info()
 # ── Model loader ───────────────────────────────────────────────────────────────
+class TFLiteModel:
+    """TensorFlow Lite model with a Keras-like predict(); the interpreter is not thread-safe, hence the lock."""
+
+    def __init__(self, model_path: Path):
+        try:
+            from ai_edge_litert.interpreter import Interpreter  # slim runtime used in production
+        except ImportError:  # no LiteRT wheel for Intel macOS: fall back to full TensorFlow locally
+            import tensorflow as tf
+            Interpreter = tf.lite.Interpreter
+        self._it = Interpreter(model_path=str(model_path))
+        self._it.allocate_tensors()
+        self._in = self._it.get_input_details()[0]["index"]
+        self._out = self._it.get_output_details()[0]["index"]
+        self._lock = threading.Lock()
+
+    def predict(self, batch: np.ndarray) -> np.ndarray:
+        with self._lock:
+            out = []
+            for x in batch:
+                self._it.set_tensor(self._in, x[None].astype(np.float32))
+                self._it.invoke()
+                out.append(self._it.get_tensor(self._out)[0].copy())
+            return np.stack(out)
+
+
 def load_model():
-    """Load and return the Keras disease detection model."""
-    import tensorflow
-    from tensorflow import keras  # lazy import to avoid slow startup if unused
+    """Load and return the disease detection model."""
     model_path = config.MODEL_PATH
     if not Path(model_path).exists():
         raise RuntimeError(f"Model file not found: {model_path}")
     logger.info("Loading model from %s ...", model_path)
-    model = keras.models.load_model(model_path)
+    model = TFLiteModel(model_path)
     logger.info("✅ Disease detection model loaded")
     return model
+
 # ── Image utilities ────────────────────────────────────────────────────────────
 def preprocess_image(image_bytes: bytes) -> np.ndarray:
     """
@@ -69,13 +94,13 @@ def run_inference(model, image_bytes: bytes) -> dict:
     Run the disease detection model on raw image bytes and return a structured
     prediction result.
     Args:
-        model:        Loaded Keras model instance.
+        model:        Loaded TFLiteModel instance.
         image_bytes:  Raw bytes of the uploaded image.
     Returns:
         dict matching the PredictionResponse schema fields.
     """
     img_array = preprocess_image(image_bytes)
-    predictions: np.ndarray = model.predict(img_array, verbose=0)[0]  # shape (17,)
+    predictions: np.ndarray = model.predict(img_array)[0]  # shape (17,)
     predicted_idx = int(np.argmax(predictions))
     predicted_class = config.CLASS_NAMES[predicted_idx]
     confidence = float(predictions[predicted_idx]) * 100

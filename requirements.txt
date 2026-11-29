@@ -1,33 +1,22 @@
-beautifulsoup4
-pandas
-python-dateutil
-pytz
-requests
-selenium
-soupsieve
-urllib3
-webdriver-manager
+# API server (what Render installs). The price scraper has its own: requirements-scraper.txt
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+python-dotenv
 pymongo
-python-multipart
+requests
+numpy>=1.26.0
+pillow>=10.0.0
+# TFLite runtime for the disease model (no Intel-macOS wheel: locally the code falls back to tensorflow)
+ai-edge-litert>=2.4; sys_platform == "linux" or platform_machine == "arm64" or sys_platform == "win32"
 langchain
 langchain-core
 langchain-community
 langchain-huggingface
+langchain-openai
 langgraph
-python-dotenv
 openai
 google-cloud-speech
-numpy>=1.26.0
-tensorflow>=2.20.0
-keras==3.10.0
-pillow>=10.0.0
-matplotlib>=3.7.0
-fastapi>=0.111.0
-uvicorn[standard]>=0.29.0
-python-multipart>=0.0.9
-transformers
-accelerate
-langchain-openai
 bcrypt
 PyJWT
 phonenumbers
