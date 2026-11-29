@@ -27,3 +27,8 @@ uvicorn[standard]>=0.29.0
 python-multipart>=0.0.9
 transformers
 accelerate
+langchain-openai
+bcrypt
+PyJWT
+phonenumbers
+email-validator

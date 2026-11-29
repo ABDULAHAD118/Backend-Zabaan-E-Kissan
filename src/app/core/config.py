@@ -34,6 +34,35 @@ WHISPER_DEFAULT_LANGUAGE: str = os.getenv("WHISPER_DEFAULT_LANGUAGE", "ur")
 GOOGLE_APPLICATION_CREDENTIALS: str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
 GOOGLE_SPEECH_MODEL: str = os.getenv("GOOGLE_SPEECH_MODEL", "latest")
 GOOGLE_SPEECH_DEFAULT_LANGUAGE: str = os.getenv("GOOGLE_SPEECH_DEFAULT_LANGUAGE", "ur-PK")
+# ── Cloudflare Workers AI (free daily tier: chatbot + Whisper) ─────────────────
+CLOUDFLARE_ACCOUNT_ID: str = os.getenv("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN: str = os.getenv("CLOUDFLARE_API_TOKEN", "")
+CLOUDFLARE_AI_URL: str = f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai"
+CLOUDFLARE_CHAT_MODEL: str = os.getenv("CLOUDFLARE_CHAT_MODEL", "@cf/google/gemma-4-26b-a4b-it")
+CLOUDFLARE_WHISPER_MODEL: str = os.getenv("CLOUDFLARE_WHISPER_MODEL", "@cf/openai/whisper-large-v3-turbo")
+# ── OpenRouter (free ":free" models; chatbot backup) ───────────────────────────
+OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "")
+# Comma-separated; OpenRouter tries them in order (free models are often rate-limited)
+OPENROUTER_CHAT_MODELS: list[str] = [m.strip() for m in os.getenv(
+    "OPENROUTER_CHAT_MODELS",
+    "nvidia/nemotron-3-ultra-550b-a55b:free,google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free",
+).split(",") if m.strip()]
+# ── Auth ───────────────────────────────────────────────────────────────────────
+JWT_SECRET: str = os.getenv("JWT_SECRET", "")
+JWT_EXPIRE_DAYS: int = int(os.getenv("JWT_EXPIRE_DAYS", "30"))
+# Guests (no account) get this many uses in total, per device; accounts are unlimited
+GUEST_SCAN_LIMIT: int = int(os.getenv("GUEST_SCAN_LIMIT", "3"))
+GUEST_CHAT_LIMIT: int = int(os.getenv("GUEST_CHAT_LIMIT", "10"))
+
+# Email verification (Gmail: smtp.gmail.com + an App Password)
+SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER: str = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+MAIL_FROM: str = os.getenv("MAIL_FROM", "")
+# Base URL the verification link points at; must be reachable from the user's phone
+PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000").rstrip("/")
+VERIFY_EXPIRE_HOURS: int = int(os.getenv("VERIFY_EXPIRE_HOURS", "24"))
 # ── Disease Detection ──────────────────────────────────────────────────────────
 IMG_SIZE: tuple[int, int] = (224, 224)
 CLASS_NAMES: list[str] = [

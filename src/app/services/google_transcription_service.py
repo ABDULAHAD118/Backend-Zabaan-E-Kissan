@@ -28,6 +28,9 @@ def transcribe_audio_google(audio_bytes: bytes, filename: str, language: Optiona
         ValueError:  If GOOGLE_APPLICATION_CREDENTIALS is not configured.
         RuntimeError: On transcription failure.
     """
+    if not config.GOOGLE_APPLICATION_CREDENTIALS and config.CLOUDFLARE_API_TOKEN:
+        from .transcription_service import transcribe_audio_cloudflare
+        return transcribe_audio_cloudflare(audio_bytes, language or config.GOOGLE_SPEECH_DEFAULT_LANGUAGE)
     if not config.GOOGLE_APPLICATION_CREDENTIALS:
         raise ValueError(
             "GOOGLE_APPLICATION_CREDENTIALS is not set. "

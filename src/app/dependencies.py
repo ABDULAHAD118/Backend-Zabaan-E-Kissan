@@ -27,3 +27,53 @@ def get_db():
 def get_ml_model():
     """Return the loaded Keras model (may be None if loading failed)."""
     return _ml_model
+
+
+# ── Identity: logged-in user (Bearer token) or guest (X-Guest-Id) ─────────────
+from dataclasses import dataclass
+from fastapi import Header
+
+
+@dataclass
+class Identity:
+    user: Optional[dict] = None
+    guest_id: Optional[str] = None
+
+    @property
+    def user_id(self) -> Optional[str]:
+        return str(self.user["_id"]) if self.user else None
+
+
+def resolve_identity(token: Optional[str], guest_id: Optional[str]) -> Identity:
+    """Shared by HTTP and WebSocket routes. A bad or expired token is a 401, not a silent guest."""
+    from .services import account_service
+    if token:
+        user_id = account_service.decode_token(token)
+        user = account_service.get_user(get_db().db, user_id) if user_id else None
+        if not user:
+            raise HTTPException(status_code=401, detail="Session expired. Please log in again.")
+        return Identity(user=user)
+    guest_id = (guest_id or "").strip()
+    if not (8 <= len(guest_id) <= 64):
+        raise HTTPException(status_code=400, detail="Missing X-Guest-Id header for guest access.")
+    return Identity(guest_id=guest_id)
+
+
+def _bearer(authorization: Optional[str]) -> Optional[str]:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:].strip() or None
+    return None
+
+
+def get_identity(
+    authorization: Optional[str] = Header(default=None),
+    x_guest_id: Optional[str] = Header(default=None),
+) -> Identity:
+    return resolve_identity(_bearer(authorization), x_guest_id)
+
+
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
+    token = _bearer(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Log in to use this feature.")
+    return resolve_identity(token, None).user

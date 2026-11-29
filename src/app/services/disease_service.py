@@ -102,3 +102,52 @@ def run_inference(model, image_bytes: bytes) -> dict:
         "confidence_level": confidence_label(confidence),
         "top_3_predictions": top3,
     }
+
+
+# ── Plant check ───────────────────────────────────────────────────────────────
+# The classifier always answers with one of its disease classes, even for a selfie,
+# so a vision model first checks that the photo actually shows a plant.
+_PLANT_QUESTION = (
+    "Look at this photo. Is the main subject a plant, crop, leaf, fruit or vegetable "
+    "(healthy or diseased)? Answer with exactly one word: yes or no."
+)
+
+
+def looks_like_plant(image_bytes: bytes) -> bool:
+    """False only when the vision model clearly says the photo is not a plant.
+    Fails open (True) when the check can't run, so an outage never blocks a scan."""
+    if not (config.CLOUDFLARE_ACCOUNT_ID and config.CLOUDFLARE_API_TOKEN):
+        return True
+    import base64
+    import requests
+
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        img.thumbnail((512, 512))  # phone photos are large; 512px is plenty to tell a leaf from a face
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        data_url = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+        resp = requests.post(
+            f"{config.CLOUDFLARE_AI_URL}/v1/chat/completions",
+            headers={"Authorization": f"Bearer {config.CLOUDFLARE_API_TOKEN}"},
+            json={
+                "model": config.CLOUDFLARE_CHAT_MODEL,
+                "max_tokens": 5,
+                "temperature": 0,
+                "chat_template_kwargs": {"enable_thinking": False},
+                "messages": [{"role": "user", "content": [
+                    {"type": "text", "text": _PLANT_QUESTION},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ]}],
+            },
+            timeout=15,
+        )
+        resp.raise_for_status()
+        answer = resp.json()["choices"][0]["message"]["content"].strip().lower()
+    except Exception as exc:
+        logger.warning("Plant check skipped: %s", exc)
+        return True
+
+    logger.info("Plant check answer: %r", answer)
+    return not answer.startswith("no")

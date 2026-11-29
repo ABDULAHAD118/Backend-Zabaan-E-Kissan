@@ -3,6 +3,19 @@
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
+from langchain_openai import ChatOpenAI
+from .core import config
+
+
+class CloudflareChat(ChatOpenAI):
+    """Cloudflare streams number-only tokens as JSON numbers ("content": 15); turn them back into text."""
+
+    def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or {}
+            if isinstance(delta.get("content"), (int, float)):
+                delta["content"] = str(delta["content"])
+        return super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
 from typing import TypedDict, Annotated, Optional, Literal
 from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
 from langgraph.graph import StateGraph, START, END
@@ -579,7 +592,32 @@ class ChatbotWorkflow:
             max_new_tokens=1024,
             temperature=0.5,
         )
-        self.model = ChatHuggingFace(llm=self.llm)
+        # Free providers in order: Cloudflare → OpenRouter → Hugging Face.
+        # Any provider whose key is missing is skipped; a failure moves to the next one.
+        chain = []
+        if config.CLOUDFLARE_ACCOUNT_ID and config.CLOUDFLARE_API_TOKEN:
+            chain.append(CloudflareChat(
+                model=config.CLOUDFLARE_CHAT_MODEL,
+                api_key=config.CLOUDFLARE_API_TOKEN,
+                base_url=f"{config.CLOUDFLARE_AI_URL}/v1",
+                # Thinking off: same answer quality in tests, ~4x faster and ~7x less free quota
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+                max_tokens=1024,
+                temperature=0.5,
+                max_retries=1,
+            ))
+        if config.OPENROUTER_API_KEY:
+            chain.append(ChatOpenAI(
+                model=config.OPENROUTER_CHAT_MODELS[0],
+                api_key=config.OPENROUTER_API_KEY,
+                base_url="https://openrouter.ai/api/v1",
+                extra_body={"models": config.OPENROUTER_CHAT_MODELS},
+                max_tokens=1024,
+                temperature=0.5,
+                max_retries=1,
+            ))
+        chain.append(ChatHuggingFace(llm=self.llm))
+        self.model = chain[0].with_fallbacks(chain[1:]) if len(chain) > 1 else chain[0]
         self.graph = self._build_graph()
 
     def _get_current_date_context(self) -> dict:

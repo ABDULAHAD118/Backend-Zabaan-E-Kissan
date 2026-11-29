@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .core import config
 from .dependencies import set_db, set_ml_model
-from .routers import chatbot, crop_prices, disease, transcription, google_transcription
+from .routers import auth, geo, chatbot, crop_prices, disease, transcription, google_transcription
 logging.basicConfig(level=config.LOG_LEVEL)
 logger = logging.getLogger(__name__)
 # ── Lifespan: start-up & shut-down ────────────────────────────────────────────
@@ -23,6 +23,8 @@ async def lifespan(app: FastAPI):
         from .services.crop_price_service import CropPriceService
         db = CropPriceService()
         set_db(db)
+        from .services.account_service import ensure_indexes
+        ensure_indexes(db.db)
     except Exception as exc:
         logger.error("⚠️  MongoDB unavailable at startup: %s", exc)
     # 2. ML Model
@@ -63,6 +65,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     # Routers
+    application.include_router(auth.router)
+    application.include_router(geo.router)
     application.include_router(crop_prices.router)
     application.include_router(disease.router)
     application.include_router(chatbot.router)

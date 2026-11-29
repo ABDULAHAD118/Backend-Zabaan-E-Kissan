@@ -5,3 +5,5 @@ env
 .venv
 .vscode
 credentials
+.DS_Store
+__pycache__/
